@@ -1,0 +1,9 @@
+clang -arch arm64 -fobjc-arc -target arm64-apple-ios15.0 -isysroot "$SDK" \
+main.m ZernCommon.m ZernParser.m ZernIconStore.m ZernLiveLogger.m ZernLiveVC.m \
+ZernLogListVC.m ZernDetailVC.m ZernAboutVC.m ZernFeedbackVC.m ZernNotifier.m \
+-framework UIKit -framework Foundation -framework QuartzCore -framework CoreGraphics \
+-framework UserNotifications -framework PhotosUI -framework UniformTypeIdentifiers \
+-o "Zern" \
+&& ldid -Sentitlements.plist "Zern" \
+&& rm -f "Payload/Zern.app/Zern" && cp "Zern" "Payload/Zern.app/Zern" && chmod +x "Payload/Zern.app/Zern" \
+&& rm -f "Zern.ipa" && zip -qr "Zern.ipa" "Payload"
