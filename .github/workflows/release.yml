@@ -37,23 +37,11 @@ jobs:
 
           The build script and entitlements are part of this tag. ldid signing with the bundled entitlements is required; without it the app stays sandboxed and cannot read the crash report directories. Toolchain paths are described in README.md.
           EOF
+          if gh release view 2.0 --json assets --jq '.assets[].name' | grep -qx "Zern-2.0.ipa"; then
+            echo "package already attached"
+          fi
           if gh release view 2.0 >/dev/null 2>&1; then
             gh release edit 2.0 --title "Zern 2.0" --notes-file notes.md
           else
             gh release create 2.0 --title "Zern 2.0" --notes-file notes.md --target main
           fi
-
-      - name: Attach package
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PACKAGE_URL: https://aka.doubaocdn.com/s/UK4cApQ15Q
-          PACKAGE_NAME: Zern-2.0.ipa
-          PACKAGE_MD5: 5c660cb2689f7c2d2974818c384f6196
-        run: |
-          if gh release view 2.0 --json assets --jq '.assets[].name' | grep -qx "$PACKAGE_NAME"; then
-            echo "asset already attached"
-            exit 0
-          fi
-          curl -fsSL -o "$PACKAGE_NAME" "$PACKAGE_URL"
-          echo "$PACKAGE_MD5  $PACKAGE_NAME" | md5sum -c -
-          gh release upload 2.0 "$PACKAGE_NAME"
