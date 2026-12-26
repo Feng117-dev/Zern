@@ -19,12 +19,26 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Create release
+      - name: Publish release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          cat > notes.md <<'EOF'
+          Zern 2.0
+
+          - Three-tab layout: IPS logs, live stream, about.
+          - Live stream reads the private LoggingSupport stream with level, process, subsystem, keyword and regex filters, pause, follow-tail, export and diagnostics.
+          - IPS log library adds kind and time filters, sorting, multi-select export and delete, pull to refresh and a Filza hand-off entry.
+          - Crash detail page resolves 254 knowledge entries from Knowledge.plist.
+          - 25 localizations, every string resolved through NSLocalizedString with no embedded fallback.
+          - 15 AppIcon renditions, CFBundleShortVersionString 2.0, CFBundleVersion 2.0.
+
+          Build
+
+          The build script and entitlements are part of this tag. ldid signing with the bundled entitlements is required; without it the app stays sandboxed and cannot read the crash report directories. Toolchain paths are described in README.md.
+          EOF
           if gh release view 2.0 >/dev/null 2>&1; then
-            echo "release 2.0 already exists"
-            exit 0
+            gh release edit 2.0 --title "Zern 2.0" --notes-file notes.md
+          else
+            gh release create 2.0 --title "Zern 2.0" --notes-file notes.md --target main
           fi
-          gh release create 2.0 --title "Zern 2.0" --generate-notes --latest
