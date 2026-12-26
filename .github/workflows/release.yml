@@ -19,10 +19,14 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Publish release
+      - name: Fix release name and package
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          API: https://api.github.com/repos/${{ github.repository }}
           RELEASE_TAG: v2.0
+          PACKAGE_NAME: Zern.ipa
+          PACKAGE_URL: https://aka.doubaocdn.com/s/UK4cApQ15Q
+          PACKAGE_MD5: 5c660cb2689f7c2d2974818c384f6196
         run: |
           cat > notes.md <<'EOF'
           Zern 2.0
@@ -39,8 +43,23 @@ jobs:
           The build script and entitlements are part of this tag. ldid signing with the bundled entitlements is required; without it the app stays sandboxed and cannot read the crash report directories. Toolchain paths are described in README.md.
           EOF
 
-          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release edit "$RELEASE_TAG" --title "$RELEASE_TAG" --notes-file notes.md --latest
+          gh release edit "$RELEASE_TAG" --title "$RELEASE_TAG" --notes-file notes.md --latest
+          echo "release name set to $RELEASE_TAG"
+
+          RID=$(curl -s -H "Authorization: Bearer $GH_TOKEN" "$API/releases/tags/$RELEASE_TAG" | jq -r '.id')
+          curl -s -H "Authorization: Bearer $GH_TOKEN" "$API/releases/$RID/assets" \
+            | jq -r '.[] | "\(.id) \(.name)"' | while read -r AID ANAME; do
+                if [ "$ANAME" != "$PACKAGE_NAME" ] && case "$ANAME" in *.ipa) true;; *) false;; esac; then
+                  echo "drop old asset: $ANAME"
+                  curl -s -o /dev/null -w "  delete asset: %{http_code}\n" -X DELETE \
+                    -H "Authorization: Bearer $GH_TOKEN" "$API/releases/assets/$AID"
+                fi
+              done
+
+          curl -fsSL -o "$PACKAGE_NAME" "$PACKAGE_URL"
+          echo "$PACKAGE_MD5  $PACKAGE_NAME" | md5sum -c -
+          if gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' | grep -qx "$PACKAGE_NAME"; then
+            echo "package already attached"
           else
-            gh release create "$RELEASE_TAG" --title "$RELEASE_TAG" --notes-file notes.md --target main --latest
+            gh release upload "$RELEASE_TAG" "$PACKAGE_NAME"
           fi
