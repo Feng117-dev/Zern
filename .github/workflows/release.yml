@@ -42,3 +42,18 @@ jobs:
           else
             gh release create 2.0 --title "Zern 2.0" --notes-file notes.md --target main
           fi
+
+      - name: Attach package
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PACKAGE_URL: https://aka.doubaocdn.com/s/UK4cApQ15Q
+          PACKAGE_NAME: Zern-2.0.ipa
+          PACKAGE_MD5: 5c660cb2689f7c2d2974818c384f6196
+        run: |
+          if gh release view 2.0 --json assets --jq '.assets[].name' | grep -qx "$PACKAGE_NAME"; then
+            echo "asset already attached"
+            exit 0
+          fi
+          curl -fsSL -o "$PACKAGE_NAME" "$PACKAGE_URL"
+          echo "$PACKAGE_MD5  $PACKAGE_NAME" | md5sum -c -
+          gh release upload 2.0 "$PACKAGE_NAME"
