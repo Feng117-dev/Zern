@@ -19,47 +19,29 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Fix release name and package
+      - name: Consolidate legacy 1.0
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          API: https://api.github.com/repos/${{ github.repository }}
-          RELEASE_TAG: v2.0
-          PACKAGE_NAME: Zern.ipa
-          PACKAGE_URL: https://aka.doubaocdn.com/s/UK4cApQ15Q
-          PACKAGE_MD5: 5c660cb2689f7c2d2974818c384f6196
         run: |
-          cat > notes.md <<'EOF'
-          Zern 2.0
-
-          - Three-tab layout: IPS logs, live stream, about.
-          - Live stream reads the private LoggingSupport stream with level, process, subsystem, keyword and regex filters, pause, follow-tail, export and diagnostics.
-          - IPS log library adds kind and time filters, sorting, multi-select export and delete, pull to refresh and a Filza hand-off entry.
-          - Crash detail page resolves 254 knowledge entries from Knowledge.plist.
-          - 25 localizations, every string resolved through NSLocalizedString with no embedded fallback.
-          - 15 AppIcon renditions, CFBundleShortVersionString 2.0, CFBundleVersion 2.0.
-
-          Build
-
-          The build script and entitlements are part of this tag. ldid signing with the bundled entitlements is required; without it the app stays sandboxed and cannot read the crash report directories. Toolchain paths are described in README.md.
-          EOF
-
-          gh release edit "$RELEASE_TAG" --title "$RELEASE_TAG" --notes-file notes.md --latest
-          echo "release name set to $RELEASE_TAG"
-
-          RID=$(curl -s -H "Authorization: Bearer $GH_TOKEN" "$API/releases/tags/$RELEASE_TAG" | jq -r '.id')
-          curl -s -H "Authorization: Bearer $GH_TOKEN" "$API/releases/$RID/assets" \
-            | jq -r '.[] | "\(.id) \(.name)"' | while read -r AID ANAME; do
-                if [ "$ANAME" != "$PACKAGE_NAME" ] && case "$ANAME" in *.ipa) true;; *) false;; esac; then
-                  echo "drop old asset: $ANAME"
-                  curl -s -o /dev/null -w "  delete asset: %{http_code}\n" -X DELETE \
-                    -H "Authorization: Bearer $GH_TOKEN" "$API/releases/assets/$AID"
-                fi
-              done
-
-          curl -fsSL -o "$PACKAGE_NAME" "$PACKAGE_URL"
-          echo "$PACKAGE_MD5  $PACKAGE_NAME" | md5sum -c -
-          if gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' | grep -qx "$PACKAGE_NAME"; then
-            echo "package already attached"
-          else
-            gh release upload "$RELEASE_TAG" "$PACKAGE_NAME"
+          if gh release view v1.0 >/dev/null 2>&1; then
+            echo "v1.0 already published"
+            exit 0
           fi
+          mkdir -p legacy
+          gh release download INFO --pattern "*.ipa" --dir legacy
+          ls -l legacy
+          gh api "repos/${{ github.repository }}/releases/tags/INFO" --jq '.body // ""' > legacy/body.md
+          wc -c legacy/body.md
+
+          if [ -s legacy/body.md ]; then
+            gh release create v1.0 --title "v1.0" --notes-file legacy/body.md --latest=false
+          else
+            gh release create v1.0 --title "v1.0" --latest=false
+          fi
+          gh release upload v1.0 legacy/*.ipa
+
+          gh release delete INFO --yes
+          gh api -X DELETE "repos/${{ github.repository }}/git/refs/tags/INFO" || true
+
+          gh release edit v2.0 --latest
+          gh release list --limit 5
