@@ -22,7 +22,16 @@ jobs:
       - name: Publish release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: v2.0
+          LEGACY_TAG: 2.0
+          TITLE_B64: 54mI5pysMi4w
+          PACKAGE_URL: https://aka.doubaocdn.com/s/UK4cApQ15Q
+          PACKAGE_NAME: Zern-2.0.ipa
+          PACKAGE_MD5: 5c660cb2689f7c2d2974818c384f6196
         run: |
+          TITLE=$(printf '%s' "$TITLE_B64" | base64 -d)
+          echo "title: $TITLE"
+
           cat > notes.md <<'EOF'
           Zern 2.0
 
@@ -37,11 +46,24 @@ jobs:
 
           The build script and entitlements are part of this tag. ldid signing with the bundled entitlements is required; without it the app stays sandboxed and cannot read the crash report directories. Toolchain paths are described in README.md.
           EOF
-          if gh release view 2.0 --json assets --jq '.assets[].name' | grep -qx "Zern-2.0.ipa"; then
-            echo "package already attached"
+
+          if gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' | grep -qx "$PACKAGE_NAME"; then
+            echo "release is ready"
+            exit 0
           fi
-          if gh release view 2.0 >/dev/null 2>&1; then
-            gh release edit 2.0 --title "Zern 2.0" --notes-file notes.md
+
+          if gh release view "$LEGACY_TAG" >/dev/null 2>&1; then
+            gh release delete "$LEGACY_TAG" --yes --cleanup-tag
+          elif git rev-parse -q --verify "refs/tags/$LEGACY_TAG" >/dev/null; then
+            git push origin ":refs/tags/$LEGACY_TAG"
+          fi
+
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release edit "$RELEASE_TAG" --title "$TITLE" --notes-file notes.md --latest
           else
-            gh release create 2.0 --title "Zern 2.0" --notes-file notes.md --target main
+            gh release create "$RELEASE_TAG" --title "$TITLE" --notes-file notes.md --target main --latest
           fi
+
+          curl -fsSL -o "$PACKAGE_NAME" "$PACKAGE_URL"
+          echo "$PACKAGE_MD5  $PACKAGE_NAME" | md5sum -c -
+          gh release upload "$RELEASE_TAG" "$PACKAGE_NAME"
