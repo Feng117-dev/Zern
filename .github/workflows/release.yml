@@ -29,6 +29,13 @@ jobs:
           PACKAGE_NAME: Zern-2.0.ipa
           PACKAGE_MD5: 5c660cb2689f7c2d2974818c384f6196
         run: |
+          if gh release view "$LEGACY_TAG" >/dev/null 2>&1; then
+            gh release delete "$LEGACY_TAG" --yes
+          fi
+          if git rev-parse -q --verify "refs/tags/$LEGACY_TAG" >/dev/null; then
+            git push origin ":refs/tags/$LEGACY_TAG"
+          fi
+
           TITLE=$(printf '%s' "$TITLE_B64" | base64 -d)
           echo "title: $TITLE"
 
@@ -50,12 +57,6 @@ jobs:
           if gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' | grep -qx "$PACKAGE_NAME"; then
             echo "release is ready"
             exit 0
-          fi
-
-          if gh release view "$LEGACY_TAG" >/dev/null 2>&1; then
-            gh release delete "$LEGACY_TAG" --yes --cleanup-tag
-          elif git rev-parse -q --verify "refs/tags/$LEGACY_TAG" >/dev/null; then
-            git push origin ":refs/tags/$LEGACY_TAG"
           fi
 
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
